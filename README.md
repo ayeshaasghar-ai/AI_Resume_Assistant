@@ -4,7 +4,7 @@
 
 An AI-powered web app that reviews your resume, compares it with a job description, improves your bullet points, and drafts a tailored cover letter. Results are short, written in plain English, and easy to act on.
 
-**Live app:** https://your-app-name.streamlit.app
+**Live app:** https://airesumeassistant-ai.streamlit.app/
 
 > The app runs on Streamlit's free tier and may be asleep after inactivity. Click **"Yes, get this app back up!"** and wait about a minute.
 
