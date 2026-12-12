@@ -3,73 +3,82 @@ import streamlit as st
 from groq import Groq
 from pypdf import PdfReader
 
-# ---------- Page config ----------
+# ------------------------------------------------------------------
+# Page configuration
+# ------------------------------------------------------------------
 st.set_page_config(
     page_title="AI Resume Assistant",
     page_icon="📄",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-# ---------- Custom CSS ----------
+MODELS = {
+    "openai/gpt-oss-120b": "GPT-OSS 120B · Best quality",
+    "openai/gpt-oss-20b": "GPT-OSS 20B · Balanced",
+    "llama-3.3-70b-versatile": "Llama 3.3 70B · Versatile",
+    "llama-3.1-8b-instant": "Llama 3.1 8B · Fastest",
+}
+
+SYSTEM_PROMPT = (
+    "You are an expert career coach, ATS specialist and professional resume writer. "
+    "Be specific, honest and actionable. Use clean Markdown with clear headings and "
+    "concise bullet points. Never invent experience, employers, or metrics that the "
+    "candidate has not provided."
+)
+
+# ------------------------------------------------------------------
+# Styling
+# ------------------------------------------------------------------
 st.markdown(
     """
     <style>
+    #MainMenu, footer {visibility: hidden;}
+    .block-container {padding-top: 2rem; max-width: 1200px;}
+
     .hero {
-        padding: 2rem 2.2rem;
-        border-radius: 20px;
-        background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
-        color: white;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 10px 30px rgba(37, 117, 252, 0.25);
-    }
-    .hero h1 { margin: 0; font-size: 2.3rem; }
-    .hero p  { margin: .4rem 0 0 0; opacity: .92; font-size: 1.05rem; }
-    .result-card {
-        padding: 1.2rem 1.5rem;
+        padding: 1.8rem 2.2rem;
         border-radius: 16px;
-        border: 1px solid rgba(128, 128, 128, 0.25);
-        background: rgba(128, 128, 128, 0.06);
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%);
+        color: #ffffff;
+        margin-bottom: 1.4rem;
     }
-    div.stButton > button {
-        background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
-        color: white;
+    .hero h1 {margin: 0 0 .35rem 0; font-size: 2rem; font-weight: 700; color: #ffffff;}
+    .hero p  {margin: 0; font-size: 1.02rem; color: #dbeafe; line-height: 1.5;}
+
+    .step-title {font-weight: 600; font-size: 1rem; margin-bottom: .15rem;}
+    .step-text  {opacity: .75; font-size: .92rem;}
+
+    div.stButton > button[kind="primary"],
+    div.stButton > button[data-testid="stBaseButton-primary"] {
+        background: #2563eb;
         border: none;
-        border-radius: 12px;
-        padding: .6rem 1.4rem;
+        border-radius: 10px;
         font-weight: 600;
-        transition: transform .15s ease, box-shadow .15s ease;
+        padding: .55rem 1.4rem;
     }
-    div.stButton > button:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(37, 117, 252, 0.35);
-        color: white;
+    div.stButton > button[kind="primary"]:hover,
+    div.stButton > button[data-testid="stBaseButton-primary"]:hover {
+        background: #1d4ed8;
     }
-    footer {visibility: hidden;}
+    .stTabs [data-baseweb="tab"] {font-weight: 600;}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.markdown(
-    """
-    <div class="hero">
-        <h1>📄 AI Resume Assistant</h1>
-        <p>Resume analyze karo, job description se match karo, bullets improve karo aur cover letter banao — powered by Groq ⚡</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
 
-
-# ---------- Helpers ----------
-def get_api_key(sidebar_key: str = "") -> str:
-    """Priority: Streamlit secrets -> env var -> sidebar input."""
+# ------------------------------------------------------------------
+# Helpers
+# ------------------------------------------------------------------
+def get_api_key(manual_key: str = "") -> str:
+    """Priority: Streamlit secrets -> environment variable -> manual input."""
     try:
         if "GROQ_API_KEY" in st.secrets:
             return st.secrets["GROQ_API_KEY"]
     except Exception:
         pass
-    return os.getenv("GROQ_API_KEY", "") or sidebar_key
+    return os.getenv("GROQ_API_KEY", "") or manual_key
 
 
 def extract_pdf_text(uploaded_file) -> str:
@@ -77,13 +86,12 @@ def extract_pdf_text(uploaded_file) -> str:
     return "\n".join((page.extract_text() or "") for page in reader.pages).strip()
 
 
-def ask_groq(api_key: str, model: str, system_prompt: str, user_prompt: str,
-             temperature: float = 0.4) -> str:
+def ask_groq(api_key: str, model: str, user_prompt: str, temperature: float) -> str:
     client = Groq(api_key=api_key)
     response = client.chat.completions.create(
         model=model,
         messages=[
-            {"role": "system", "content": system_prompt},
+            {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
         ],
         temperature=temperature,
@@ -92,130 +100,251 @@ def ask_groq(api_key: str, model: str, system_prompt: str, user_prompt: str,
     return response.choices[0].message.content
 
 
-def run_task(system_prompt: str, user_prompt: str, temperature: float = 0.4):
+def run_task(key: str, user_prompt: str, temperature: float = 0.4):
+    """Call the model and store the result so it survives app reruns."""
     if not api_key:
-        st.error("Groq API key missing hai. Sidebar mein key daalo ya secrets set karo.")
+        st.error("An API key is required. Please add your Groq API key in the sidebar.")
         return
     try:
-        with st.spinner("AI soch raha hai... 🤔"):
-            output = ask_groq(api_key, model, system_prompt, user_prompt, temperature)
-        st.markdown('<div class="result-card">', unsafe_allow_html=True)
-        st.markdown(output)
-        st.markdown("</div>", unsafe_allow_html=True)
-        st.download_button("⬇️ Download result", output, file_name="result.md")
+        with st.spinner("Generating your results…"):
+            st.session_state[f"result_{key}"] = ask_groq(api_key, model, user_prompt, temperature)
     except Exception as e:
-        st.error(f"Error aaya: {e}")
+        st.error("We couldn't complete the request. Please check your API key and try again.")
+        with st.expander("Error details"):
+            st.code(str(e))
 
 
-# ---------- Sidebar ----------
+def render_result(key: str):
+    output = st.session_state.get(f"result_{key}")
+    if output:
+        st.divider()
+        st.markdown("#### Results")
+        with st.container(border=True):
+            st.markdown(output)
+        st.download_button(
+            "Download as Markdown",
+            output,
+            file_name=f"{key}.md",
+            key=f"download_{key}",
+        )
+        st.caption("AI-generated suggestions. Please review before using them in your application.")
+
+
+# ------------------------------------------------------------------
+# Sidebar
+# ------------------------------------------------------------------
 with st.sidebar:
-    st.header("⚙️ Settings")
-    if get_api_key():
-        sidebar_key = ""
-        st.success("API key secrets se load ho gayi 🔐")
-    else:
-        sidebar_key = st.text_input("Groq API Key", type="password",
-                                    help="console.groq.com/keys se free key banao")
-    model = st.selectbox(
-        "Model",
-        ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
-        help="gpt-oss-120b sabse powerful hai. 20b aur 8b zyada fast hain.",
-    )
+    st.markdown("### 📄 AI Resume Assistant")
+    st.caption("Analyze, optimize and tailor your resume.")
     st.divider()
-    st.subheader("📥 Resume")
-    uploaded = st.file_uploader("PDF upload karo", type=["pdf"])
-    pasted = st.text_area("Ya resume text paste karo", height=180)
+
+    st.markdown("**Your resume**")
+    uploaded = st.file_uploader("Upload a PDF", type=["pdf"])
+    pasted = st.text_area(
+        "Or paste your resume text",
+        height=150,
+        placeholder="Paste your resume content here…",
+    )
 
     resume_text = ""
     if uploaded is not None:
         try:
             resume_text = extract_pdf_text(uploaded)
-        except Exception as e:
-            st.error(f"PDF read nahi hui: {e}")
+            if not resume_text:
+                st.warning("No readable text found in this PDF. Try pasting the text instead.")
+        except Exception:
+            st.error("This PDF could not be read. Please try another file or paste the text.")
     elif pasted.strip():
         resume_text = pasted.strip()
 
-    if resume_text:
-        st.success(f"Resume loaded ✅ ({len(resume_text.split())} words)")
+    st.divider()
 
-api_key = get_api_key(sidebar_key)
+    manual_key = ""
+    if not get_api_key():
+        manual_key = st.text_input(
+            "Groq API key",
+            type="password",
+            help="Create a free key at console.groq.com/keys",
+        )
 
-SYSTEM = (
-    "You are an expert career coach, ATS specialist and professional resume writer. "
-    "Be specific, honest and actionable. Use clean Markdown formatting. "
-    "Never invent experience the candidate does not have."
+    with st.expander("Settings"):
+        model = st.selectbox(
+            "AI model",
+            options=list(MODELS.keys()),
+            format_func=lambda m: MODELS[m],
+        )
+
+api_key = get_api_key(manual_key)
+
+# ------------------------------------------------------------------
+# Header
+# ------------------------------------------------------------------
+st.markdown(
+    """
+    <div class="hero">
+        <h1>AI Resume Assistant</h1>
+        <p>Analyze your resume, match it to any job description, sharpen your bullet points,
+        and generate tailored cover letters in seconds.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
-# ---------- Tabs ----------
+# Status overview
+c1, c2, c3 = st.columns(3)
+with c1:
+    with st.container(border=True):
+        st.metric("Resume status", "Ready" if resume_text else "Not added")
+with c2:
+    with st.container(border=True):
+        st.metric("Word count", f"{len(resume_text.split()):,}" if resume_text else "—")
+with c3:
+    with st.container(border=True):
+        st.metric("AI model", MODELS[model].split(" · ")[0])
+
+# Getting started (only until a resume is added)
+if not resume_text:
+    st.markdown("")
+    with st.container(border=True):
+        st.markdown("#### Getting started")
+        s1, s2, s3 = st.columns(3)
+        s1.markdown(
+            '<div class="step-title">1 · Add your resume</div>'
+            '<div class="step-text">Upload a PDF or paste your resume text in the sidebar.</div>',
+            unsafe_allow_html=True,
+        )
+        s2.markdown(
+            '<div class="step-title">2 · Choose a tool</div>'
+            '<div class="step-text">Pick Analysis, Job Match, Bullet Improver or Cover Letter.</div>',
+            unsafe_allow_html=True,
+        )
+        s3.markdown(
+            '<div class="step-title">3 · Review the results</div>'
+            '<div class="step-text">Read the feedback and download it as a Markdown file.</div>',
+            unsafe_allow_html=True,
+        )
+
+with st.expander("Preview extracted resume text", expanded=False):
+    if resume_text:
+        st.text(resume_text[:6000] + ("…" if len(resume_text) > 6000 else ""))
+    else:
+        st.caption("No resume added yet.")
+
+st.markdown("")
+
+# ------------------------------------------------------------------
+# Tools
+# ------------------------------------------------------------------
 tab1, tab2, tab3, tab4 = st.tabs(
     ["📊 Resume Analysis", "🎯 Job Match", "✍️ Bullet Improver", "💌 Cover Letter"]
 )
 
+# --- Resume Analysis ---
 with tab1:
-    st.subheader("Resume ka full review")
-    target_role = st.text_input("Target role (optional)", placeholder="e.g. Machine Learning Engineer")
-    if st.button("Analyze Resume", key="analyze"):
+    st.markdown("##### Get a complete review of your resume")
+    st.caption("Receive a score, strengths, weaknesses, missing keywords and priority fixes.")
+    target_role = st.text_input(
+        "Target role (optional)",
+        placeholder="e.g. Machine Learning Engineer",
+        key="target_role",
+    )
+    if st.button("Analyze resume", type="primary", key="btn_analyze"):
         if not resume_text:
-            st.warning("Pehle sidebar se resume upload ya paste karo.")
+            st.warning("Please add your resume in the sidebar first.")
         else:
+            role_line = f" for the role: {target_role}" if target_role else ""
             run_task(
-                SYSTEM,
-                f"Analyze this resume{' for the role: ' + target_role if target_role else ''}.\n\n"
-                "Give: 1) Overall score out of 100, 2) Top strengths, 3) Weaknesses, "
-                "4) Missing keywords, 5) Formatting/ATS issues, 6) Top 5 priority fixes.\n\n"
+                "analysis",
+                f"Analyze this resume{role_line}.\n\n"
+                "Provide: 1) Overall score out of 100 with a one-line justification, "
+                "2) Key strengths, 3) Weaknesses, 4) Missing keywords, "
+                "5) Formatting and ATS issues, 6) Top 5 priority improvements.\n\n"
                 f"RESUME:\n{resume_text}",
             )
+    render_result("analysis")
 
+# --- Job Match ---
 with tab2:
-    st.subheader("Resume vs Job Description")
-    jd = st.text_area("Job Description paste karo", height=220, key="jd_match")
-    if st.button("Check Match", key="match"):
-        if not resume_text or not jd.strip():
-            st.warning("Resume aur Job Description dono chahiye.")
-        else:
-            run_task(
-                SYSTEM,
-                "Compare the resume with the job description. Give: match percentage, "
-                "matching skills, missing skills/keywords, and specific edits to improve "
-                f"the match.\n\nRESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd}",
-            )
-
-with tab3:
-    st.subheader("Weak bullets ko strong banao")
-    bullets = st.text_area(
-        "Apne resume bullets paste karo (ek line = ek bullet)", height=200,
-        placeholder="Worked on a fraud detection project...",
+    st.markdown("##### Compare your resume with a job description")
+    st.caption("See your match percentage and exactly what to add or change.")
+    jd = st.text_area(
+        "Job description",
+        height=220,
+        placeholder="Paste the full job description here…",
+        key="jd_match",
     )
-    if st.button("Improve Bullets", key="bullets"):
-        if not bullets.strip():
-            st.warning("Kuch bullets paste karo.")
+    if st.button("Check match", type="primary", key="btn_match"):
+        if not resume_text:
+            st.warning("Please add your resume in the sidebar first.")
+        elif not jd.strip():
+            st.warning("Please paste a job description.")
         else:
             run_task(
-                SYSTEM,
-                "Rewrite each bullet using strong action verbs and measurable impact "
-                "(STAR/XYZ style). Show Original -> Improved for each. If a metric is "
-                "missing, use a [placeholder] instead of inventing numbers.\n\n"
+                "job_match",
+                "Compare the resume with the job description. Provide: estimated match "
+                "percentage, matching skills, missing skills and keywords, and specific "
+                "edits that would improve the match.\n\n"
+                f"RESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd}",
+            )
+    render_result("job_match")
+
+# --- Bullet Improver ---
+with tab3:
+    st.markdown("##### Turn weak bullet points into high-impact statements")
+    st.caption("Enter one bullet per line. Missing metrics are marked as placeholders.")
+    bullets = st.text_area(
+        "Resume bullet points",
+        height=200,
+        placeholder="Worked on a fraud detection project\nHelped the team with data cleaning",
+        key="bullets_input",
+    )
+    if st.button("Improve bullets", type="primary", key="btn_bullets"):
+        if not bullets.strip():
+            st.warning("Please enter at least one bullet point.")
+        else:
+            run_task(
+                "bullets",
+                "Rewrite each bullet point with a strong action verb and measurable impact "
+                "(STAR or XYZ style). For each, show 'Original' and 'Improved'. If a metric "
+                "is missing, use a [placeholder] instead of inventing numbers.\n\n"
                 f"BULLETS:\n{bullets}",
                 temperature=0.6,
             )
+    render_result("bullets")
 
+# --- Cover Letter ---
 with tab4:
-    st.subheader("Tailored cover letter")
-    col1, col2 = st.columns(2)
-    company = col1.text_input("Company name")
-    role = col2.text_input("Role")
-    tone = st.select_slider("Tone", ["Formal", "Professional", "Friendly", "Bold"], value="Professional")
-    jd2 = st.text_area("Job Description (optional)", height=160, key="jd_cover")
-    if st.button("Generate Cover Letter", key="cover"):
-        if not resume_text or not company or not role:
-            st.warning("Resume, company aur role zaroori hain.")
+    st.markdown("##### Generate a tailored cover letter")
+    st.caption("Built only from the facts in your resume.")
+    col_a, col_b = st.columns(2)
+    company = col_a.text_input("Company name", key="company")
+    role = col_b.text_input("Role", key="role")
+    tone = st.select_slider(
+        "Tone",
+        options=["Formal", "Professional", "Friendly", "Bold"],
+        value="Professional",
+    )
+    jd2 = st.text_area(
+        "Job description (optional)",
+        height=150,
+        placeholder="Paste the job description for a more targeted letter…",
+        key="jd_cover",
+    )
+    if st.button("Generate cover letter", type="primary", key="btn_cover"):
+        if not resume_text:
+            st.warning("Please add your resume in the sidebar first.")
+        elif not company.strip() or not role.strip():
+            st.warning("Please enter both the company name and the role.")
         else:
             run_task(
-                SYSTEM,
-                f"Write a {tone.lower()} cover letter (max 300 words) for the role '{role}' "
-                f"at '{company}', based on this resume. Use only facts from the resume.\n\n"
-                f"RESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd2 or 'Not provided'}",
+                "cover_letter",
+                f"Write a {tone.lower()} cover letter (maximum 300 words) for the role "
+                f"'{role}' at '{company}', based on this resume. Use only facts from the "
+                f"resume.\n\nRESUME:\n{resume_text}\n\n"
+                f"JOB DESCRIPTION:\n{jd2 or 'Not provided'}",
                 temperature=0.7,
             )
+    render_result("cover_letter")
 
-st.caption("Made with ❤️ using Streamlit + Groq")
+st.markdown("")
+st.caption("Powered by Groq")
