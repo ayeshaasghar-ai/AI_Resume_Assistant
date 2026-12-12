@@ -1,8 +1,4 @@
-import html
-import json
 import os
-import re
-
 import streamlit as st
 from groq import Groq
 from pypdf import PdfReader
@@ -24,56 +20,12 @@ MODELS = {
     "llama-3.1-8b-instant": "Llama 3.1 8B · Fastest",
 }
 
-# Scoring model: (key, label, max points) — total is always 100
-BREAKDOWN = [
-    ("skills", "Skills", 40),
-    ("experience", "Experience", 30),
-    ("keywords", "Keywords", 15),
-    ("education", "Education", 10),
-    ("clarity", "Clarity", 5),
-]
-
-TEXT_SYSTEM_PROMPT = (
-    "You are an expert career coach and ATS specialist. Write in a concise, "
-    "professional tone. No emojis, no introductions, no closing remarks. "
-    "Never invent experience, employers, tools, or metrics that the candidate has not "
-    "provided. Respect the word limit given in each request."
+SYSTEM_PROMPT = (
+    "You are an expert career coach, ATS specialist and professional resume writer. "
+    "Be specific, honest and actionable. Use clean Markdown with clear headings and "
+    "concise bullet points. Never invent experience, employers, or metrics that the "
+    "candidate has not provided."
 )
-
-JSON_SYSTEM_PROMPT = (
-    "You are an expert career coach and ATS specialist. You respond with a single "
-    "valid JSON object only: no markdown, no code fences, no commentary. "
-    "Be strict, realistic and concise. Never invent experience, employers, tools, or "
-    "metrics that the candidate has not provided."
-)
-
-REPORT_INSTRUCTIONS = """Compare the RESUME with the JOB DESCRIPTION and return ONLY a JSON object with exactly these keys:
-
-{
-  "assessment": "one sentence, max 25 words",
-  "breakdown": {
-    "skills":     {"score": integer 0-40, "note": "max 15 words"},
-    "experience": {"score": integer 0-30, "note": "max 15 words"},
-    "keywords":   {"score": integer 0-15, "note": "max 15 words"},
-    "education":  {"score": integer 0-10, "note": "max 15 words"},
-    "clarity":    {"score": integer 0-5,  "note": "max 15 words"}
-  },
-  "strengths": ["up to 4 items, each under 12 words"],
-  "skills_to_highlight": ["up to 10 skills that are already in the resume AND relevant to the job"],
-  "missing_keywords": [
-    {"keyword": "term the job asks for but the resume does not clearly show", "priority": "High or Medium or Low", "reason": "max 12 words"}
-  ],
-  "improvements": [
-    {"title": "max 8 words", "detail": "one sentence, max 25 words"}
-  ],
-  "bullet_rewrites": [
-    {"original": "a real bullet point taken from the resume", "improved": "stronger version, max 25 words"}
-  ],
-  "checklist": ["short action item, max 12 words"]
-}
-
-Limits: missing_keywords up to 8 items, improvements 3 to 5 items, bullet_rewrites 3 to 4 items, checklist 5 to 7 items.
-Rules: score honestly (a weak match should score low). Use only facts present in the resume. If a metric is missing in a rewritten bullet, use a placeholder such as [X%] instead of inventing a number."""
 
 # ------------------------------------------------------------------
 # Styling
@@ -99,45 +51,25 @@ st.markdown(
 
     div.stButton > button[kind="primary"],
     div.stButton > button[data-testid="stBaseButton-primary"] {
-        background: #2563eb; border: none; border-radius: 10px;
-        font-weight: 600; padding: .55rem 1.4rem;
+        background: #2563eb;
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        padding: .55rem 1.4rem;
     }
     div.stButton > button[kind="primary"]:hover,
-    div.stButton > button[data-testid="stBaseButton-primary"]:hover {background: #1d4ed8;}
-
+    div.stButton > button[data-testid="stBaseButton-primary"]:hover {
+        background: #1d4ed8;
+    }
     .stTabs [data-baseweb="tab"] {font-weight: 600;}
-    .stTabs [aria-selected="true"] {color: #3b82f6;}
-    .stTabs [data-baseweb="tab-highlight"] {background-color: #2563eb;}
-
-    /* Match report */
-    .sec-label {font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: .3rem;}
-    .score {font-size: 3.6rem; font-weight: 700; line-height: 1; margin: .2rem 0 .7rem 0;}
-    .score span {font-size: 1.3rem; font-weight: 500; opacity: .6; margin-left: .25rem;}
-    .bar {width: 100%; height: 8px; border-radius: 999px; background: rgba(128,128,128,.25); overflow: hidden;}
-    .fill {height: 100%; border-radius: 999px; background: #2563eb;}
-    .badge {display: block; padding: .6rem 1rem; border-radius: 10px; font-weight: 600; font-size: .95rem; margin-top: 1rem;}
-    .badge.warn   {background: rgba(245,158,11,.14); color: #f59e0b; border: 1px solid rgba(245,158,11,.35);}
-    .badge.good   {background: rgba(37,99,235,.14);  color: #3b82f6; border: 1px solid rgba(37,99,235,.35);}
-    .badge.strong {background: rgba(34,197,94,.14);  color: #22c55e; border: 1px solid rgba(34,197,94,.35);}
-    .metric-row {font-weight: 600; margin: 1.1rem 0 .4rem 0;}
-    .note {opacity: .7; font-size: .88rem; margin-top: .4rem;}
-    .chip {display: inline-block; padding: .25rem .75rem; margin: 0 .4rem .5rem 0; border-radius: 999px;
-           font-size: .85rem; background: rgba(37,99,235,.12); border: 1px solid rgba(37,99,235,.3);}
-    .kw {font-weight: 600; margin-top: 1.1rem;}
-    .kw small {font-weight: 500; opacity: .75;}
-    .dot {display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .6rem;}
-    .dot.high {background: #ef4444;} .dot.medium {background: #f59e0b;} .dot.low {background: #94a3b8;}
-    .kw-reason {opacity: .7; font-size: .9rem; margin: .15rem 0 0 1.5rem;}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-esc = html.escape
-
 
 # ------------------------------------------------------------------
-# Helpers: API, parsing, normalization
+# Helpers
 # ------------------------------------------------------------------
 def get_api_key(manual_key: str = "") -> str:
     """Priority: Streamlit secrets -> environment variable -> manual input."""
@@ -154,276 +86,48 @@ def extract_pdf_text(uploaded_file) -> str:
     return "\n".join((page.extract_text() or "") for page in reader.pages).strip()
 
 
-def ask_groq(system_prompt: str, user_prompt: str, temperature: float = 0.4,
-             json_mode: bool = False) -> str:
+def ask_groq(api_key: str, model: str, user_prompt: str, temperature: float) -> str:
     client = Groq(api_key=api_key)
-    kwargs = dict(
+    response = client.chat.completions.create(
         model=model,
         messages=[
-            {"role": "system", "content": system_prompt},
+            {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
         ],
         temperature=temperature,
         max_tokens=4096,
     )
-    if json_mode:
-        try:
-            return client.chat.completions.create(
-                response_format={"type": "json_object"}, **kwargs
-            ).choices[0].message.content
-        except Exception:
-            pass  # fall back to a normal call; the JSON is parsed defensively below
-    return client.chat.completions.create(**kwargs).choices[0].message.content
+    return response.choices[0].message.content
 
 
-def parse_json(text: str) -> dict:
-    text = re.sub(r"```(?:json)?", "", text or "").strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end == -1:
-        raise ValueError("No JSON object found in the model response.")
-    return json.loads(text[start:end + 1])
-
-
-def _int(value, lo: int, hi: int) -> int:
-    try:
-        return max(lo, min(hi, int(round(float(value)))))
-    except Exception:
-        return lo
-
-
-def _strs(values, limit: int) -> list:
-    if not isinstance(values, list):
-        return []
-    return [str(v).strip() for v in values if str(v).strip()][:limit]
-
-
-def normalize_report(data: dict) -> dict:
-    """Validate the model output and compute the total score from the breakdown."""
-    raw_breakdown = data.get("breakdown") if isinstance(data.get("breakdown"), dict) else {}
-    breakdown, total = [], 0
-    for key, label, maximum in BREAKDOWN:
-        item = raw_breakdown.get(key) if isinstance(raw_breakdown.get(key), dict) else {}
-        points = _int(item.get("score", 0), 0, maximum)
-        total += points
-        breakdown.append(
-            {"label": label, "score": points, "max": maximum, "note": str(item.get("note", "")).strip()}
-        )
-
-    keywords = []
-    for k in (data.get("missing_keywords") or [])[:8]:
-        if isinstance(k, dict) and str(k.get("keyword", "")).strip():
-            priority = str(k.get("priority", "Medium")).strip().capitalize()
-            if priority not in ("High", "Medium", "Low"):
-                priority = "Medium"
-            keywords.append(
-                {"keyword": str(k["keyword"]).strip(), "priority": priority,
-                 "reason": str(k.get("reason", "")).strip()}
-            )
-
-    improvements = []
-    for i in (data.get("improvements") or [])[:5]:
-        if isinstance(i, dict) and str(i.get("title", "")).strip():
-            improvements.append({"title": str(i["title"]).strip(), "detail": str(i.get("detail", "")).strip()})
-
-    rewrites = []
-    for b in (data.get("bullet_rewrites") or [])[:4]:
-        if isinstance(b, dict) and str(b.get("improved", "")).strip():
-            rewrites.append({"original": str(b.get("original", "")).strip(), "improved": str(b["improved"]).strip()})
-
-    if total < 60:
-        status, css = "Needs improvement", "warn"
-    elif total < 80:
-        status, css = "Good match", "good"
-    else:
-        status, css = "Strong match", "strong"
-
-    return {
-        "score": total,
-        "status": status,
-        "status_css": css,
-        "assessment": str(data.get("assessment", "")).strip(),
-        "breakdown": breakdown,
-        "strengths": _strs(data.get("strengths"), 4),
-        "skills": _strs(data.get("skills_to_highlight"), 10),
-        "missing_keywords": keywords,
-        "improvements": improvements,
-        "rewrites": rewrites,
-        "checklist": _strs(data.get("checklist"), 7),
-    }
-
-
-def report_to_markdown(r: dict) -> str:
-    out = [f"# Match Report: {r['score']}/100 ({r['status']})", "", r["assessment"], "", "## Breakdown"]
-    out += [f"- **{b['label']}** {b['score']}/{b['max']}: {b['note']}" for b in r["breakdown"]]
-    if r["strengths"]:
-        out += ["", "## Strengths"] + [f"- {s}" for s in r["strengths"]]
-    if r["skills"]:
-        out += ["", "## Skills to highlight", ", ".join(r["skills"])]
-    if r["missing_keywords"]:
-        out += ["", "## Missing keywords"]
-        out += [f"- **{k['keyword']}** ({k['priority']}): {k['reason']}" for k in r["missing_keywords"]]
-    if r["improvements"]:
-        out += ["", "## Highest-value changes"]
-        out += [f"{i}. **{x['title']}**: {x['detail']}" for i, x in enumerate(r["improvements"], 1)]
-    if r["rewrites"]:
-        out += ["", "## Bullet rewrites"]
-        for b in r["rewrites"]:
-            out += [f"- Original: {b['original']}", f"  - Improved: {b['improved']}"]
-    if r["checklist"]:
-        out += ["", "## Checklist"] + [f"- [ ] {c}" for c in r["checklist"]]
-    return "\n".join(out)
-
-
-# ------------------------------------------------------------------
-# Helpers: running tasks
-# ------------------------------------------------------------------
-def run_report(job_description: str):
-    if not api_key:
-        st.error("An API key is required. Please add your Groq API key in the sidebar.")
-        return
-    prompt = (
-        REPORT_INSTRUCTIONS
-        + f"\n\nRESUME:\n{resume_text[:12000]}\n\nJOB DESCRIPTION:\n{job_description[:8000]}"
-    )
-    try:
-        with st.spinner("Analyzing your resume…"):
-            raw = ask_groq(JSON_SYSTEM_PROMPT, prompt, temperature=0.2, json_mode=True)
-            st.session_state["report"] = normalize_report(parse_json(raw))
-            st.session_state["report_id"] = st.session_state.get("report_id", 0) + 1
-    except (ValueError, json.JSONDecodeError):
-        st.error("The AI response could not be read. Please try again.")
-    except Exception as err:
-        st.error("We couldn't complete the request. Please check your API key and try again.")
-        with st.expander("Error details"):
-            st.code(str(err))
-
-
-def run_text_task(key: str, user_prompt: str, temperature: float = 0.6):
+def run_task(key: str, user_prompt: str, temperature: float = 0.4):
+    """Call the model and store the result so it survives app reruns."""
     if not api_key:
         st.error("An API key is required. Please add your Groq API key in the sidebar.")
         return
     try:
         with st.spinner("Generating your results…"):
-            st.session_state[f"result_{key}"] = ask_groq(TEXT_SYSTEM_PROMPT, user_prompt, temperature)
-    except Exception as err:
+            st.session_state[f"result_{key}"] = ask_groq(api_key, model, user_prompt, temperature)
+    except Exception as e:
         st.error("We couldn't complete the request. Please check your API key and try again.")
         with st.expander("Error details"):
-            st.code(str(err))
+            st.code(str(e))
 
 
-def render_text_result(key: str):
+def render_result(key: str):
     output = st.session_state.get(f"result_{key}")
     if output:
         st.divider()
         st.markdown("#### Results")
         with st.container(border=True):
             st.markdown(output)
-        st.download_button("Download as Markdown", output, file_name=f"{key}.md", key=f"download_{key}")
-        st.caption("AI-generated content. Please review before using it in your application.")
-
-
-# ------------------------------------------------------------------
-# Helpers: match report UI
-# ------------------------------------------------------------------
-def bar_html(points: int, maximum: int) -> str:
-    pct = int(points / maximum * 100) if maximum else 0
-    return f'<div class="bar"><div class="fill" style="width:{pct}%"></div></div>'
-
-
-def render_report(r: dict):
-    st.markdown("#### 02 · Your match report")
-
-    left, right = st.columns([1, 2], gap="large")
-    with left:
-        st.caption("Estimated job match")
-        st.markdown(
-            f'<div class="score">{r["score"]}<span>/100</span></div>'
-            f'{bar_html(r["score"], 100)}'
-            f'<div class="badge {r["status_css"]}">{esc(r["status"])}</div>',
-            unsafe_allow_html=True,
-        )
-    with right:
-        st.markdown("**Assessment**")
-        st.write(r["assessment"] or "No assessment available.")
-        st.caption("AI-generated estimate based on the supplied documents.")
         st.download_button(
-            "Download report",
-            report_to_markdown(r),
-            file_name="match_report.md",
-            key="download_report",
+            "Download as Markdown",
+            output,
+            file_name=f"{key}.md",
+            key=f"download_{key}",
         )
-
-    st.markdown("")
-    t_overview, t_keywords, t_improve, t_rewrites, t_checklist = st.tabs(
-        ["Overview", "Missing keywords", "Improvements", "Bullet rewrites", "Checklist"]
-    )
-
-    with t_overview:
-        st.markdown("#### Match breakdown")
-        for b in r["breakdown"]:
-            st.markdown(
-                f'<div class="metric-row">{esc(b["label"])} · {b["score"]}/{b["max"]}</div>'
-                f'{bar_html(b["score"], b["max"])}'
-                f'<div class="note">{esc(b["note"])}</div>',
-                unsafe_allow_html=True,
-            )
-        if r["strengths"]:
-            st.markdown("#### Your strengths")
-            for item in r["strengths"]:
-                st.markdown(f"- {item}")
-        if r["skills"]:
-            st.markdown("#### Skills to highlight")
-            st.markdown(
-                "".join(f'<span class="chip">{esc(s)}</span>' for s in r["skills"]),
-                unsafe_allow_html=True,
-            )
-
-    with t_keywords:
-        st.markdown("#### Relevant keywords not clearly shown")
-        if not r["missing_keywords"]:
-            st.caption("No major keyword gaps were found.")
-        for k in r["missing_keywords"]:
-            css = k["priority"].lower()
-            st.markdown(
-                f'<div class="kw"><span class="dot {css}"></span>{esc(k["keyword"])} '
-                f'<small>· {esc(k["priority"])}</small></div>'
-                f'<div class="kw-reason">{esc(k["reason"])}</div>',
-                unsafe_allow_html=True,
-            )
-
-    with t_improve:
-        st.markdown("#### Highest-value changes")
-        if not r["improvements"]:
-            st.caption("No improvements suggested.")
-        for i, item in enumerate(r["improvements"], 1):
-            with st.container(border=True):
-                st.markdown(f"**{i}. {item['title']}**")
-                st.write(item["detail"])
-
-    with t_rewrites:
-        st.markdown("#### Suggested bullet rewrites")
-        st.caption("Replace any [X%] placeholder with your real numbers before using a rewrite.")
-        if not r["rewrites"]:
-            st.caption("No rewrites available.")
-        for item in r["rewrites"]:
-            with st.container(border=True):
-                if item["original"]:
-                    st.caption("Original")
-                    st.write(item["original"])
-                st.markdown("**Improved**")
-                st.write(item["improved"])
-
-    with t_checklist:
-        st.markdown("#### Action checklist")
-        rid = st.session_state.get("report_id", 0)
-        done = 0
-        for i, item in enumerate(r["checklist"]):
-            if st.checkbox(item, key=f"chk_{rid}_{i}"):
-                done += 1
-        if r["checklist"]:
-            st.caption(f"{done} of {len(r['checklist'])} completed")
-        else:
-            st.caption("No checklist items available.")
+        st.caption("AI-generated suggestions. Please review before using them in your application.")
 
 
 # ------------------------------------------------------------------
@@ -479,13 +183,14 @@ st.markdown(
     """
     <div class="hero">
         <h1>AI Resume Assistant</h1>
-        <p>See how well your resume matches a job, find the keywords you are missing,
-        and get clear, prioritized fixes in seconds.</p>
+        <p>Analyze your resume, match it to any job description, sharpen your bullet points,
+        and generate tailored cover letters in seconds.</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
+# Status overview
 c1, c2 = st.columns(2)
 with c1:
     with st.container(border=True):
@@ -494,6 +199,7 @@ with c2:
     with st.container(border=True):
         st.metric("Word count", f"{len(resume_text.split()):,}" if resume_text else "—")
 
+# Getting started (only until a resume is added)
 if not resume_text:
     st.markdown("")
     with st.container(border=True):
@@ -505,13 +211,13 @@ if not resume_text:
             unsafe_allow_html=True,
         )
         s2.markdown(
-            '<div class="step-title">2 · Add a job description</div>'
-            '<div class="step-text">Paste the job posting you want to apply for.</div>',
+            '<div class="step-title">2 · Choose a tool</div>'
+            '<div class="step-text">Pick Analysis, Job Match, Bullet Improver or Cover Letter.</div>',
             unsafe_allow_html=True,
         )
         s3.markdown(
-            '<div class="step-title">3 · Review your report</div>'
-            '<div class="step-text">See your score, missing keywords and the fixes that matter most.</div>',
+            '<div class="step-title">3 · Review the results</div>'
+            '<div class="step-text">Read the feedback and download it as a Markdown file.</div>',
             unsafe_allow_html=True,
         )
 
@@ -524,33 +230,87 @@ with st.expander("Preview extracted resume text", expanded=False):
 st.markdown("")
 
 # ------------------------------------------------------------------
-# Main tools
+# Tools
 # ------------------------------------------------------------------
-tab_match, tab_cover = st.tabs(["📊 Match Report", "💌 Cover Letter"])
+tab1, tab2, tab3, tab4 = st.tabs(
+    ["📊 Resume Analysis", "🎯 Job Match", "✍️ Bullet Improver", "💌 Cover Letter"]
+)
 
-with tab_match:
-    st.markdown("#### 01 · Job description")
-    st.caption("Paste the full job posting to compare against your resume.")
+# --- Resume Analysis ---
+with tab1:
+    st.markdown("##### Get a complete review of your resume")
+    st.caption("Receive a score, strengths, weaknesses, missing keywords and priority fixes.")
+    target_role = st.text_input(
+        "Target role (optional)",
+        placeholder="e.g. Machine Learning Engineer",
+        key="target_role",
+    )
+    if st.button("Analyze resume", type="primary", key="btn_analyze"):
+        if not resume_text:
+            st.warning("Please add your resume in the sidebar first.")
+        else:
+            role_line = f" for the role: {target_role}" if target_role else ""
+            run_task(
+                "analysis",
+                f"Analyze this resume{role_line}.\n\n"
+                "Provide: 1) Overall score out of 100 with a one-line justification, "
+                "2) Key strengths, 3) Weaknesses, 4) Missing keywords, "
+                "5) Formatting and ATS issues, 6) Top 5 priority improvements.\n\n"
+                f"RESUME:\n{resume_text}",
+            )
+    render_result("analysis")
+
+# --- Job Match ---
+with tab2:
+    st.markdown("##### Compare your resume with a job description")
+    st.caption("See your match percentage and exactly what to add or change.")
     jd = st.text_area(
         "Job description",
         height=220,
         placeholder="Paste the full job description here…",
         key="jd_match",
-        label_visibility="collapsed",
     )
-    if st.button("Generate match report", type="primary", key="btn_report"):
+    if st.button("Check match", type="primary", key="btn_match"):
         if not resume_text:
             st.warning("Please add your resume in the sidebar first.")
         elif not jd.strip():
             st.warning("Please paste a job description.")
         else:
-            run_report(jd)
+            run_task(
+                "job_match",
+                "Compare the resume with the job description. Provide: estimated match "
+                "percentage, matching skills, missing skills and keywords, and specific "
+                "edits that would improve the match.\n\n"
+                f"RESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd}",
+            )
+    render_result("job_match")
 
-    if st.session_state.get("report"):
-        st.divider()
-        render_report(st.session_state["report"])
+# --- Bullet Improver ---
+with tab3:
+    st.markdown("##### Turn weak bullet points into high-impact statements")
+    st.caption("Enter one bullet per line. Missing metrics are marked as placeholders.")
+    bullets = st.text_area(
+        "Resume bullet points",
+        height=200,
+        placeholder="Worked on a fraud detection project\nHelped the team with data cleaning",
+        key="bullets_input",
+    )
+    if st.button("Improve bullets", type="primary", key="btn_bullets"):
+        if not bullets.strip():
+            st.warning("Please enter at least one bullet point.")
+        else:
+            run_task(
+                "bullets",
+                "Rewrite each bullet point with a strong action verb and measurable impact "
+                "(STAR or XYZ style). For each, show 'Original' and 'Improved'. If a metric "
+                "is missing, use a [placeholder] instead of inventing numbers.\n\n"
+                f"BULLETS:\n{bullets}",
+                temperature=0.6,
+            )
+    render_result("bullets")
 
-with tab_cover:
+# --- Cover Letter ---
+with tab4:
     st.markdown("##### Generate a tailored cover letter")
     st.caption("Built only from the facts in your resume.")
     col_a, col_b = st.columns(2)
@@ -573,13 +333,12 @@ with tab_cover:
         elif not company.strip() or not role.strip():
             st.warning("Please enter both the company name and the role.")
         else:
-            run_text_task(
+            run_task(
                 "cover_letter",
-                f"Write a {tone.lower()} cover letter of 150 to 200 words, in 3 short "
-                f"paragraphs, for the role '{role}' at '{company}', based on this resume. "
-                "Use only facts from the resume. Output the letter only, with no "
-                f"commentary.\n\nRESUME:\n{resume_text}\n\n"
+                f"Write a {tone.lower()} cover letter (maximum 300 words) for the role "
+                f"'{role}' at '{company}', based on this resume. Use only facts from the "
+                f"resume.\n\nRESUME:\n{resume_text}\n\n"
                 f"JOB DESCRIPTION:\n{jd2 or 'Not provided'}",
                 temperature=0.7,
             )
-    render_text_result("cover_letter")
+    render_result("cover_letter")
