@@ -21,10 +21,12 @@ MODELS = {
 }
 
 SYSTEM_PROMPT = (
-    "You are an expert career coach, ATS specialist and professional resume writer. "
-    "Be specific, honest and actionable. Use clean Markdown with clear headings and "
-    "concise bullet points. Never invent experience, employers, or metrics that the "
-    "candidate has not provided."
+    "You are a friendly career coach and ATS expert. Explain everything in simple, "
+    "plain English that a student can understand instantly. Keep every answer short: "
+    "brief bullet points, no tables, no emojis, no introductions, no closing remarks, "
+    "no jargon, and no sample rewritten sections unless asked. Never invent "
+    "experience, employers, tools, or metrics that the candidate has not provided. "
+    "Always respect the word limit given in the request."
 )
 
 # ------------------------------------------------------------------
@@ -239,7 +241,7 @@ tab1, tab2, tab3, tab4 = st.tabs(
 # --- Resume Analysis ---
 with tab1:
     st.markdown("##### Get a complete review of your resume")
-    st.caption("Receive a score, strengths, weaknesses, missing keywords and priority fixes.")
+    st.caption("Get a quick score, what is working, and the top fixes.")
     target_role = st.text_input(
         "Target role (optional)",
         placeholder="e.g. Machine Learning Engineer",
@@ -252,10 +254,13 @@ with tab1:
             role_line = f" for the role: {target_role}" if target_role else ""
             run_task(
                 "analysis",
-                f"Analyze this resume{role_line}.\n\n"
-                "Provide: 1) Overall score out of 100 with a one-line justification, "
-                "2) Key strengths, 3) Weaknesses, 4) Missing keywords, "
-                "5) Formatting and ATS issues, 6) Top 5 priority improvements.\n\n"
+                f"Review this resume{role_line}. Maximum 150 words in total, in simple words.\n\n"
+                "Use exactly this format:\n"
+                "**Score:** X/100 (one simple sentence)\n"
+                "**What's good:** 3 bullets, each under 10 words\n"
+                "**What to improve:** 3 bullets, each under 10 words\n"
+                "**Keywords to add:** one comma-separated line, maximum 8 items\n"
+                "**Do this first:** 3 numbered one-line actions, each starting with a verb\n\n"
                 f"RESUME:\n{resume_text}",
             )
     render_result("analysis")
@@ -263,7 +268,7 @@ with tab1:
 # --- Job Match ---
 with tab2:
     st.markdown("##### Compare your resume with a job description")
-    st.caption("See your match percentage and exactly what to add or change.")
+    st.caption("See your match percentage and what to add.")
     jd = st.text_area(
         "Job description",
         height=220,
@@ -278,9 +283,13 @@ with tab2:
         else:
             run_task(
                 "job_match",
-                "Compare the resume with the job description. Provide: estimated match "
-                "percentage, matching skills, missing skills and keywords, and specific "
-                "edits that would improve the match.\n\n"
+                "Compare the resume with the job description. Maximum 130 words in total, "
+                "in simple words.\n\n"
+                "Use exactly this format:\n"
+                "**Match:** X% (one simple sentence)\n"
+                "**You already have:** one comma-separated line, maximum 6 skills\n"
+                "**You are missing:** one comma-separated line, maximum 6 skills\n"
+                "**Do this first:** 3 numbered one-line actions, each starting with a verb\n\n"
                 f"RESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd}",
             )
     render_result("job_match")
@@ -288,7 +297,7 @@ with tab2:
 # --- Bullet Improver ---
 with tab3:
     st.markdown("##### Turn weak bullet points into high-impact statements")
-    st.caption("Enter one bullet per line. Missing metrics are marked as placeholders.")
+    st.caption("Enter one bullet per line. Each one comes back as a single stronger line.")
     bullets = st.text_area(
         "Resume bullet points",
         height=200,
@@ -301,9 +310,11 @@ with tab3:
         else:
             run_task(
                 "bullets",
-                "Rewrite each bullet point with a strong action verb and measurable impact "
-                "(STAR or XYZ style). For each, show 'Original' and 'Improved'. If a metric "
-                "is missing, use a [placeholder] instead of inventing numbers.\n\n"
+                "Rewrite each bullet point with a strong action verb and clear impact, in "
+                "simple words. Output only the improved version of each bullet, as a "
+                "single bullet line under 22 words. No commentary and no 'Original' text. "
+                "If a metric is missing, use a placeholder like [X%] instead of inventing "
+                "numbers.\n\n"
                 f"BULLETS:\n{bullets}",
                 temperature=0.6,
             )
@@ -335,9 +346,10 @@ with tab4:
         else:
             run_task(
                 "cover_letter",
-                f"Write a {tone.lower()} cover letter (maximum 300 words) for the role "
-                f"'{role}' at '{company}', based on this resume. Use only facts from the "
-                f"resume.\n\nRESUME:\n{resume_text}\n\n"
+                f"Write a {tone.lower()} cover letter of 150 to 200 words, in 3 short "
+                f"paragraphs and simple language, for the role '{role}' at '{company}', "
+                "based on this resume. Use only facts from the resume. Output the letter "
+                f"only, with no commentary.\n\nRESUME:\n{resume_text}\n\n"
                 f"JOB DESCRIPTION:\n{jd2 or 'Not provided'}",
                 temperature=0.7,
             )
