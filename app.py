@@ -21,10 +21,12 @@ MODELS = {
 }
 
 SYSTEM_PROMPT = (
-    "You are an expert career coach, ATS specialist and professional resume writer. "
-    "Be specific, honest and actionable. Use clean Markdown with clear headings and "
-    "concise bullet points. Never invent experience, employers, or metrics that the "
-    "candidate has not provided."
+    "You are an expert career coach and ATS specialist. Write in a concise, "
+    "professional tone. Keep every response short and scannable: brief bullet points, "
+    "no tables, no emojis, no introductions, no closing remarks, no tips or "
+    "motivational lines, and no rewritten sample sections unless explicitly asked. "
+    "Never invent experience, employers, tools, or metrics that the candidate has not "
+    "provided. Respect the word limit given in each request."
 )
 
 # ------------------------------------------------------------------
@@ -252,10 +254,13 @@ with tab1:
             role_line = f" for the role: {target_role}" if target_role else ""
             run_task(
                 "analysis",
-                f"Analyze this resume{role_line}.\n\n"
-                "Provide: 1) Overall score out of 100 with a one-line justification, "
-                "2) Key strengths, 3) Weaknesses, 4) Missing keywords, "
-                "5) Formatting and ATS issues, 6) Top 5 priority improvements.\n\n"
+                f"Review this resume{role_line}. Maximum 180 words in total.\n\n"
+                "Use exactly this format:\n"
+                "**Score:** X/100 (one short sentence)\n"
+                "**Strengths:** 3 bullets, each under 12 words\n"
+                "**Gaps:** 3 bullets, each under 12 words\n"
+                "**Missing keywords:** one comma-separated line, maximum 8 items\n"
+                "**Top 3 fixes:** 3 numbered one-line actions\n\n"
                 f"RESUME:\n{resume_text}",
             )
     render_result("analysis")
@@ -278,9 +283,12 @@ with tab2:
         else:
             run_task(
                 "job_match",
-                "Compare the resume with the job description. Provide: estimated match "
-                "percentage, matching skills, missing skills and keywords, and specific "
-                "edits that would improve the match.\n\n"
+                "Compare the resume with the job description. Maximum 150 words in total.\n\n"
+                "Use exactly this format:\n"
+                "**Match:** X% (one short sentence)\n"
+                "**Matching skills:** one comma-separated line, maximum 6 items\n"
+                "**Missing skills:** one comma-separated line, maximum 6 items\n"
+                "**Recommended edits:** 3 numbered one-line actions\n\n"
                 f"RESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd}",
             )
     render_result("job_match")
@@ -301,9 +309,10 @@ with tab3:
         else:
             run_task(
                 "bullets",
-                "Rewrite each bullet point with a strong action verb and measurable impact "
-                "(STAR or XYZ style). For each, show 'Original' and 'Improved'. If a metric "
-                "is missing, use a [placeholder] instead of inventing numbers.\n\n"
+                "Rewrite each bullet point with a strong action verb and clear impact. "
+                "For each bullet, output only the improved version as a single line under "
+                "25 words, as a bullet. No commentary, no 'Original' text. If a metric is "
+                "missing, use a [placeholder] such as [X%] instead of inventing numbers.\n\n"
                 f"BULLETS:\n{bullets}",
                 temperature=0.6,
             )
@@ -335,9 +344,10 @@ with tab4:
         else:
             run_task(
                 "cover_letter",
-                f"Write a {tone.lower()} cover letter (maximum 300 words) for the role "
-                f"'{role}' at '{company}', based on this resume. Use only facts from the "
-                f"resume.\n\nRESUME:\n{resume_text}\n\n"
+                f"Write a {tone.lower()} cover letter of 150 to 200 words, in 3 short "
+                f"paragraphs, for the role '{role}' at '{company}', based on this resume. "
+                "Use only facts from the resume. Output the letter only, with no "
+                f"commentary.\n\nRESUME:\n{resume_text}\n\n"
                 f"JOB DESCRIPTION:\n{jd2 or 'Not provided'}",
                 temperature=0.7,
             )
