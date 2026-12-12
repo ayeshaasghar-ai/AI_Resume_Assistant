@@ -87,7 +87,7 @@ def ask_groq(api_key: str, model: str, system_prompt: str, user_prompt: str,
             {"role": "user", "content": user_prompt},
         ],
         temperature=temperature,
-        max_tokens=2048,
+        max_tokens=4096,
     )
     return response.choices[0].message.content
 
@@ -110,12 +110,16 @@ def run_task(system_prompt: str, user_prompt: str, temperature: float = 0.4):
 # ---------- Sidebar ----------
 with st.sidebar:
     st.header("⚙️ Settings")
-    sidebar_key = st.text_input("Groq API Key", type="password",
-                                help="console.groq.com/keys se free key banao")
+    if get_api_key():
+        sidebar_key = ""
+        st.success("API key secrets se load ho gayi 🔐")
+    else:
+        sidebar_key = st.text_input("Groq API Key", type="password",
+                                    help="console.groq.com/keys se free key banao")
     model = st.selectbox(
         "Model",
-        ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
-        help="70b zyada smart hai, 8b zyada fast.",
+        ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+        help="gpt-oss-120b sabse powerful hai. 20b aur 8b zyada fast hain.",
     )
     st.divider()
     st.subheader("📥 Resume")
