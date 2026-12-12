@@ -24,8 +24,8 @@ SYSTEM_PROMPT = (
     "You are a friendly career coach and ATS expert. Explain everything in simple, "
     "plain English that a student can understand instantly. Be clear and reasonably "
     "detailed: each point should be one or two short sentences that say what the "
-    "issue is and what to do about it. Use bold labels and bullet points. No tables, "
-    "no emojis, no introductions, no closing remarks, and no jargon. Never invent "
+    "issue is and what to do about it. Use Markdown ### headings for section titles and bullet points under them. "
+    "Never use other heading levels. No tables, no emojis, no introductions, no closing remarks, and no jargon. Never invent "
     "experience, employers, tools, or metrics that the candidate has not provided. "
     "Respect the word limit given in the request."
 )
@@ -83,6 +83,18 @@ st.markdown(
         background: #1d4ed8;
     }
     .stTabs [data-baseweb="tab"] {font-weight: 600;}
+
+    /* Prominent section headings inside results */
+    .block-container h3 {
+        font-size: 1.15rem !important;
+        font-weight: 700 !important;
+        color: #3b82f6;
+        margin: 1.4rem 0 .5rem 0 !important;
+        padding: .45rem .9rem !important;
+        border-left: 4px solid #2563eb;
+        background: rgba(37, 99, 235, .09);
+        border-radius: 0 10px 10px 0;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -273,13 +285,15 @@ with tab1:
             run_task(
                 "analysis",
                 f"Review this resume{role_line}. Aim for 250 to 300 words in total, in simple words.\n\n"
-                "Use exactly this format:\n"
-                "**Score:** X/100, followed by a 2-sentence summary\n"
-                "**What's good:** 4 bullets, each one short sentence\n"
-                "**What to improve:** 4 bullets, each saying the problem and why it matters\n"
-                "**Keywords to add:** one comma-separated line, up to 10 items\n"
-                "**Formatting and ATS:** 2 or 3 bullets\n"
-                "**Top 5 fixes:** 5 numbered actions, each 1 or 2 short sentences saying exactly what to do\n\n"
+                "Use exactly this structure. Each section title is a Markdown heading "
+                "(### Title) on its own line, followed by its content:\n"
+                "### Score: X/100 (then a 2-sentence summary)\n"
+                "### What's good (4 bullets, each one short sentence)\n"
+                "### What to improve (4 bullets, each saying the problem and why it matters)\n"
+                "### Keywords to add (one comma-separated line, up to 10 items)\n"
+                "### Formatting and ATS (2 or 3 bullets)\n"
+                "### Top 5 fixes (5 numbered actions, each 1 or 2 short sentences saying exactly what to do)\n"
+                "Write only the section titles inside the headings, not the text in brackets.\n\n"
                 f"RESUME:\n{resume_text}",
             )
     render_result("analysis")
@@ -304,12 +318,14 @@ with tab2:
                 "job_match",
                 "Compare the resume with the job description. Aim for 230 to 280 words in "
                 "total, in simple words.\n\n"
-                "Use exactly this format:\n"
-                "**Match:** X%, followed by a 2-sentence summary\n"
-                "**Skills you already have:** one comma-separated line, up to 8 items\n"
-                "**Skills you are missing:** one comma-separated line, up to 8 items\n"
-                "**Gaps explained:** 3 bullets, each saying why the gap matters for this job\n"
-                "**Suggested edits:** 4 numbered actions, each 1 or 2 short sentences saying exactly what to change\n\n"
+                "Use exactly this structure. Each section title is a Markdown heading "
+                "(### Title) on its own line, followed by its content:\n"
+                "### Match: X% (then a 2-sentence summary)\n"
+                "### Skills you already have (one comma-separated line, up to 8 items)\n"
+                "### Skills you are missing (one comma-separated line, up to 8 items)\n"
+                "### Gaps explained (3 bullets, each saying why the gap matters for this job)\n"
+                "### Suggested edits (4 numbered actions, each 1 or 2 short sentences saying exactly what to change)\n"
+                "Write only the section titles inside the headings, not the text in brackets.\n\n"
                 f"RESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd}",
             )
     render_result("job_match")
@@ -331,12 +347,13 @@ with tab3:
             run_task(
                 "bullets",
                 "Rewrite each bullet point with a strong action verb and clear impact, in "
-                "simple words. For each bullet use exactly this format:\n"
+                "simple words. For each bullet use exactly this structure:\n"
+                "### Bullet N (N = 1, 2, 3 and so on)\n"
                 "**Original:** the bullet as given\n"
                 "**Improved:** the rewritten bullet, under 30 words\n"
                 "**Why it is better:** one short sentence\n"
-                "Separate bullets with a blank line. If a metric is missing, use a "
-                "placeholder like [X%] instead of inventing numbers.\n\n"
+                "If a metric is missing, use a placeholder like [X%] instead of "
+                "inventing numbers.\n\n"
                 f"BULLETS:\n{bullets}",
                 temperature=0.6,
             )
