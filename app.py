@@ -342,6 +342,3 @@ with tab4:
                 temperature=0.7,
             )
     render_result("cover_letter")
-
-st.markdown("")
-st.caption("Powered by Groq")
