@@ -46,8 +46,26 @@ st.markdown(
         color: #ffffff;
         margin-bottom: 1.4rem;
     }
-    .hero h1 {margin: 0 0 .35rem 0; font-size: 2rem; font-weight: 700; color: #ffffff;}
-    .hero p  {margin: 0; font-size: 1.02rem; color: #dbeafe; line-height: 1.5;}
+    .hero h1 {
+        margin: 0 0 .55rem 0;
+        font-size: clamp(1.6rem, 4.2vw, 2.5rem);
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: #ffffff;
+    }
+    .hero-tag {
+        font-size: clamp(1.05rem, 2.4vw, 1.4rem);
+        font-weight: 400;
+        color: #dbeafe;
+        letter-spacing: .01em;
+    }
+    .hero-tag span {
+        color: #ffffff;
+        font-weight: 700;
+        background: linear-gradient(transparent 62%, rgba(96, 165, 250, .55) 62%);
+        padding: 0 .15rem;
+    }
 
     .step-title {font-weight: 600; font-size: 1rem; margin-bottom: .15rem;}
     .step-text  {opacity: .75; font-size: .92rem;}
@@ -186,8 +204,7 @@ st.markdown(
     """
     <div class="hero">
         <h1>AI Resume Assistant</h1>
-        <p>Analyze your resume, match it to any job description, sharpen your bullet points,
-        and generate tailored cover letters in seconds.</p>
+        <div class="hero-tag">Make your resume <span>match the opportunity</span></div>
     </div>
     """,
     unsafe_allow_html=True,
