@@ -191,16 +191,13 @@ st.markdown(
 )
 
 # Status overview
-c1, c2, c3 = st.columns(3)
+c1, c2 = st.columns(2)
 with c1:
     with st.container(border=True):
         st.metric("Resume status", "Ready" if resume_text else "Not added")
 with c2:
     with st.container(border=True):
         st.metric("Word count", f"{len(resume_text.split()):,}" if resume_text else "—")
-with c3:
-    with st.container(border=True):
-        st.metric("AI model", MODELS[model].split(" · ")[0])
 
 # Getting started (only until a resume is added)
 if not resume_text:
