@@ -6,6 +6,8 @@ An AI-powered web app that reviews your resume, compares it with a job descripti
 
 **Live app:** https://airesumeassistant-ai.streamlit.app/
 
+**Level:** Beginner to intermediate · **Status:** Working MVP for personal and small-scale use
+
 > The app runs on Streamlit's free tier and may be asleep after inactivity. Click **"Yes, get this app back up!"** and wait about a minute.
 
 ## Features
@@ -74,7 +76,7 @@ The app has no database and does not save your resume or results. Your text is p
 
 ## Limitations
 
-- Scanned (image-only) PDFs cannot be read. Paste the text instead.
+- Works best with text-based PDFs (for example, exported from Word or Google Docs). Scanned, image-only PDFs cannot be read; paste the text instead.
 - Scores and match percentages are AI estimates, not the output of a real hiring system.
 - AI answers can vary between runs, so always review them before use.
 
@@ -84,4 +86,4 @@ This app offers general, AI-generated guidance and does not guarantee interviews
 
 ## Author
 
-**Ayesha**
+**Ayesha** · [GitHub](https://github.com/ayeshaasghar-ai)
