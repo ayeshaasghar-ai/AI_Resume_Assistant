@@ -86,4 +86,4 @@ This app offers general, AI-generated guidance and does not guarantee interviews
 
 ## Author
 
-**Ayesha** · [GitHub](https://github.com/ayeshaasghar-ai)
+**Ayesha** 
