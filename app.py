@@ -22,11 +22,12 @@ MODELS = {
 
 SYSTEM_PROMPT = (
     "You are a friendly career coach and ATS expert. Explain everything in simple, "
-    "plain English that a student can understand instantly. Keep every answer short: "
-    "brief bullet points, no tables, no emojis, no introductions, no closing remarks, "
-    "no jargon, and no sample rewritten sections unless asked. Never invent "
+    "plain English that a student can understand instantly. Be clear and reasonably "
+    "detailed: each point should be one or two short sentences that say what the "
+    "issue is and what to do about it. Use bold labels and bullet points. No tables, "
+    "no emojis, no introductions, no closing remarks, and no jargon. Never invent "
     "experience, employers, tools, or metrics that the candidate has not provided. "
-    "Always respect the word limit given in the request."
+    "Respect the word limit given in the request."
 )
 
 # ------------------------------------------------------------------
@@ -241,7 +242,7 @@ tab1, tab2, tab3, tab4 = st.tabs(
 # --- Resume Analysis ---
 with tab1:
     st.markdown("##### Get a complete review of your resume")
-    st.caption("Get a quick score, what is working, and the top fixes.")
+    st.caption("Get a score, what is working, and the fixes that matter most.")
     target_role = st.text_input(
         "Target role (optional)",
         placeholder="e.g. Machine Learning Engineer",
@@ -254,13 +255,14 @@ with tab1:
             role_line = f" for the role: {target_role}" if target_role else ""
             run_task(
                 "analysis",
-                f"Review this resume{role_line}. Maximum 150 words in total, in simple words.\n\n"
+                f"Review this resume{role_line}. Aim for 250 to 300 words in total, in simple words.\n\n"
                 "Use exactly this format:\n"
-                "**Score:** X/100 (one simple sentence)\n"
-                "**What's good:** 3 bullets, each under 10 words\n"
-                "**What to improve:** 3 bullets, each under 10 words\n"
-                "**Keywords to add:** one comma-separated line, maximum 8 items\n"
-                "**Do this first:** 3 numbered one-line actions, each starting with a verb\n\n"
+                "**Score:** X/100, followed by a 2-sentence summary\n"
+                "**What's good:** 4 bullets, each one short sentence\n"
+                "**What to improve:** 4 bullets, each saying the problem and why it matters\n"
+                "**Keywords to add:** one comma-separated line, up to 10 items\n"
+                "**Formatting and ATS:** 2 or 3 bullets\n"
+                "**Top 5 fixes:** 5 numbered actions, each 1 or 2 short sentences saying exactly what to do\n\n"
                 f"RESUME:\n{resume_text}",
             )
     render_result("analysis")
@@ -268,7 +270,7 @@ with tab1:
 # --- Job Match ---
 with tab2:
     st.markdown("##### Compare your resume with a job description")
-    st.caption("See your match percentage and what to add.")
+    st.caption("See your match percentage, the gaps, and what to change.")
     jd = st.text_area(
         "Job description",
         height=220,
@@ -283,13 +285,14 @@ with tab2:
         else:
             run_task(
                 "job_match",
-                "Compare the resume with the job description. Maximum 130 words in total, "
-                "in simple words.\n\n"
+                "Compare the resume with the job description. Aim for 230 to 280 words in "
+                "total, in simple words.\n\n"
                 "Use exactly this format:\n"
-                "**Match:** X% (one simple sentence)\n"
-                "**You already have:** one comma-separated line, maximum 6 skills\n"
-                "**You are missing:** one comma-separated line, maximum 6 skills\n"
-                "**Do this first:** 3 numbered one-line actions, each starting with a verb\n\n"
+                "**Match:** X%, followed by a 2-sentence summary\n"
+                "**Skills you already have:** one comma-separated line, up to 8 items\n"
+                "**Skills you are missing:** one comma-separated line, up to 8 items\n"
+                "**Gaps explained:** 3 bullets, each saying why the gap matters for this job\n"
+                "**Suggested edits:** 4 numbered actions, each 1 or 2 short sentences saying exactly what to change\n\n"
                 f"RESUME:\n{resume_text}\n\nJOB DESCRIPTION:\n{jd}",
             )
     render_result("job_match")
@@ -297,7 +300,7 @@ with tab2:
 # --- Bullet Improver ---
 with tab3:
     st.markdown("##### Turn weak bullet points into high-impact statements")
-    st.caption("Enter one bullet per line. Each one comes back as a single stronger line.")
+    st.caption("Enter one bullet per line. Each comes back rewritten, with a short reason.")
     bullets = st.text_area(
         "Resume bullet points",
         height=200,
@@ -311,10 +314,12 @@ with tab3:
             run_task(
                 "bullets",
                 "Rewrite each bullet point with a strong action verb and clear impact, in "
-                "simple words. Output only the improved version of each bullet, as a "
-                "single bullet line under 22 words. No commentary and no 'Original' text. "
-                "If a metric is missing, use a placeholder like [X%] instead of inventing "
-                "numbers.\n\n"
+                "simple words. For each bullet use exactly this format:\n"
+                "**Original:** the bullet as given\n"
+                "**Improved:** the rewritten bullet, under 30 words\n"
+                "**Why it is better:** one short sentence\n"
+                "Separate bullets with a blank line. If a metric is missing, use a "
+                "placeholder like [X%] instead of inventing numbers.\n\n"
                 f"BULLETS:\n{bullets}",
                 temperature=0.6,
             )
@@ -346,7 +351,7 @@ with tab4:
         else:
             run_task(
                 "cover_letter",
-                f"Write a {tone.lower()} cover letter of 150 to 200 words, in 3 short "
+                f"Write a {tone.lower()} cover letter of 200 to 250 words, in 3 or 4 short "
                 f"paragraphs and simple language, for the role '{role}' at '{company}', "
                 "based on this resume. Use only facts from the resume. Output the letter "
                 f"only, with no commentary.\n\nRESUME:\n{resume_text}\n\n"
